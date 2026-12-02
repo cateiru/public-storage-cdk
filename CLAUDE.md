@@ -31,7 +31,10 @@ CI (`.github/workflows/ci.yml`) は `pnpm install --frozen-lockfile` → `pnpm r
 1. **S3 バケット** (`cateiru-public-storage`)
    - `BlockPublicAccess.BLOCK_ALL` で直接公開はブロックし、CloudFront (Origin Access Control) 経由のみ読み取りを許可。
    - `removalPolicy: RETAIN`（実データ保持のため誤削除防止）。
-   - ライフサイクルルール: `auto-expire=true` タグが付いたオブジェクトは180日 (`AUTO_EXPIRE_AFTER_DAYS`) で自動削除される。S3のライフサイクルルールは「特定のタグが無いオブジェクト」を条件にできないため、`index.html`など残したいオブジェクトには何もタグを付けない（＝タグが無いオブジェクトは自動では削除されない）。削除したいオブジェクトはアップロード時に明示的に `auto-expire=true` タグを付ける必要がある。
+   - ライフサイクルルール（どれも180日 (`AUTO_EXPIRE_AFTER_DAYS`) で自動削除）:
+     - プレフィックス条件 (`AUTO_EXPIRE_PREFIXES`): 他リポジトリのCIがコミットごとに `<プレフィックス><コミットSHA>/...` へ置くVRTレポート・Storybookの置き場。配下はタグに関係なくすべて削除対象。S3のプレフィックス条件は単純な前方一致のため、`canshi/vrt/` が `canshi/vrt-admin/` にまでマッチしないよう末尾に `/` を付けている。
+     - タグ条件 (`ExpireTaggedObjects`): `auto-expire=true` タグが付いたオブジェクト。S3のライフサイクルルールは「特定のタグが無いオブジェクト」を条件にできないため、`index.html`など残したいオブジェクトには何もタグを付けない（＝タグが無いオブジェクトは自動では削除されない）。プレフィックス条件へ移行する前にタグ運用でアップロードされたオブジェクトのため当面残している。
+     - タグ付けは `PutObjectTagging` のリクエスト料金とタグの保管料金がかかる（2026年11月はS3費用の約45%がこれだった）。新しくまとまった置き場を自動削除したい場合は、タグ運用ではなく `AUTO_EXPIRE_PREFIXES` にプレフィックスを追加する。
 2. **ACM 証明書** (`storage.cateiru.dev` 用、DNS 検証)
    - Hosted Zone はこのスタックで管理しない。DNS はスタック利用者側で別途管理する前提のため、検証用 CNAME はデプロイ時に手動で追加する運用（詳細は README のデプロイ手順を参照）。
 3. **CloudFront Distribution**
@@ -51,7 +54,7 @@ CI (`.github/workflows/ci.yml`) は `pnpm install --frozen-lockfile` → `pnpm r
 
 `.github/workflows/deploy.yml` が `main` へのpush毎に実行され、GitHub Actions用 OIDC ロールを使って `aws s3 sync ./public s3://cateiru-public-storage/` → `aws cloudfront create-invalidation` を行う。ロールARNとCloudFront Distribution IDは単一アカウント・単一環境向けの個人インフラであるため、このワークフローファイルに直接ハードコードしている。再デプロイ等でDistribution IDが変わった場合はこのファイルの値も更新が必要。
 
-**注意（`--delete` を付けない理由）**: `cateiru-public-storage` バケットは、このリポジトリの `public/` 以外に、他リポジトリ（`canshi`, `yomikiri-manga-database` など）のCIが同じ `github-actions-public-storage` ロール（`repo:cateiru/*` に対して発行）を使って直接書き込む共有バケットでもある。そのため `aws s3 sync` に `--delete` を付けると、このリポジトリと無関係な他リポジトリのオブジェクトまで、このリポジトリへのpush毎に全削除されてしまう（実際に一度事故が起きている）。`public/` からファイルを削除してもS3側には残り続けるため、意図的に消したい場合は手動で `aws s3 rm` するか、`auto-expire=true` タグを付けてライフサイクルルールに任せる。
+**注意（`--delete` を付けない理由）**: `cateiru-public-storage` バケットは、このリポジトリの `public/` 以外に、他リポジトリ（`canshi`, `yomikiri-manga-database` など）のCIが同じ `github-actions-public-storage` ロール（`repo:cateiru/*` に対して発行）を使って直接書き込む共有バケットでもある。そのため `aws s3 sync` に `--delete` を付けると、このリポジトリと無関係な他リポジトリのオブジェクトまで、このリポジトリへのpush毎に全削除されてしまう（実際に一度事故が起きている）。`public/` からファイルを削除してもS3側には残り続けるため、意図的に消したい場合は手動で `aws s3 rm` するか、`auto-expire=true` タグを付ける・`AUTO_EXPIRE_PREFIXES` のプレフィックス配下に置くなどしてライフサイクルルールに任せる。
 
 **注意（セッションタグ）**: `aws-actions/configure-aws-credentials@v4` はデフォルトでリポジトリ名等のセッションタグを付与して `AssumeRoleWithWebIdentity` を呼ぶが、CDKの `WebIdentityPrincipal` が生成する信頼ポリシーのActionは `sts:AssumeRoleWithWebIdentity` のみで `sts:TagSession` を許可していないため、そのままだと `Not authorized to perform sts:AssumeRoleWithWebIdentity` で失敗する（ログに `role session tags are being used.` と出るのが目印）。信頼ポリシーを変更してIAMを再デプロイする代わりに、ワークフロー側で `role-skip-session-tagging: true` を指定してセッションタグ付けを無効化して回避している。
 

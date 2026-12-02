@@ -19,6 +19,21 @@ const AUTO_EXPIRE_TAG_KEY = 'auto-expire';
 const AUTO_EXPIRE_TAG_VALUE = 'true';
 const AUTO_EXPIRE_AFTER_DAYS = 180;
 
+// 配下のオブジェクトをすべて AUTO_EXPIRE_AFTER_DAYS 日後に自動削除するプレフィックス。
+// 他リポジトリの CI がコミットごとに `<プレフィックス><コミット SHA>/...` に置く VRT レポート・Storybook の置き場で、
+// アップロード後にオブジェクトごとに auto-expire タグを付け直すと WriteObjectTagging の費用がかかるため、
+// タグではなくプレフィックスで対象にする。
+// S3 のプレフィックス条件は単純な前方一致のため、末尾に `/` を付けて
+// `canshi/vrt/` が `canshi/vrt-admin/` などの別の置き場にまでマッチしないようにする。
+const AUTO_EXPIRE_PREFIXES = [
+  'canshi/vrt/',
+  'canshi/vrt-admin/',
+  'canshi/vrt-shared/',
+  'canshi/shared-storybook/',
+  'yomikiri-manga-database/vrt/',
+  'cateiru.com/vrt/',
+];
+
 export class PublicStorageCdkStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
@@ -35,6 +50,7 @@ export class PublicStorageCdkStack extends cdk.Stack {
       encryption: s3.BucketEncryption.S3_MANAGED,
       removalPolicy: cdk.RemovalPolicy.RETAIN,
       lifecycleRules: [
+        // タグ運用のまま残っているオブジェクトのため、プレフィックス条件のルールに移行した後も当面残す。
         {
           id: 'ExpireTaggedObjects',
           enabled: true,
@@ -43,6 +59,14 @@ export class PublicStorageCdkStack extends cdk.Stack {
           },
           expiration: cdk.Duration.days(AUTO_EXPIRE_AFTER_DAYS),
         },
+        ...AUTO_EXPIRE_PREFIXES.map(
+          (prefix): s3.LifecycleRule => ({
+            id: `ExpirePrefix-${prefix}`,
+            enabled: true,
+            prefix,
+            expiration: cdk.Duration.days(AUTO_EXPIRE_AFTER_DAYS),
+          }),
+        ),
       ],
     });
 

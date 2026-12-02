@@ -8,7 +8,15 @@ AWS CDK (TypeScript) で管理する、パブリック公開用のファイル�
   - ファイルの実体を格納します。
   - バケット自体はパブリックアクセスをすべてブロックしており、CloudFront (Origin Access Control) 経由でのみ読み取りを許可します。
   - 誤削除防止のため、削除ポリシーは `RETAIN` にしています。
-  - オブジェクトに `auto-expire=true` タグを付けてアップロードすると、180日後に自動削除されます。タグを付けなければ（`index.html`など）自動削除の対象にはなりません。
+  - 他リポジトリのCIがコミットごとにVRTレポート・Storybookを置く次のプレフィックス配下のオブジェクトは、タグに関係なく作成から180日後に自動削除されます（`lib/public-storage-cdk-stack.ts` の `AUTO_EXPIRE_PREFIXES`）。
+    - `canshi/vrt/`
+    - `canshi/vrt-admin/`
+    - `canshi/vrt-shared/`
+    - `canshi/shared-storybook/`
+    - `yomikiri-manga-database/vrt/`
+    - `cateiru.com/vrt/`
+  - 上記以外のオブジェクトは、`auto-expire=true` タグを付けてアップロードすると180日後に自動削除されます。タグを付けなければ（`index.html`など）自動削除の対象にはなりません。
+  - オブジェクトごとのタグ付けは `PutObjectTagging` のリクエスト料金とタグの保管料金がかかるため、まとまった置き場で自動削除したい場合はタグではなく `AUTO_EXPIRE_PREFIXES` にプレフィックスを追加してください。
 - **CloudFront Distribution**
   - `storage.cateiru.dev` を代替ドメイン名 (CNAME) として設定し、S3バケットをオリジンとして配信します。
   - 認証は設けていないため、誰でもアクセスできます。
