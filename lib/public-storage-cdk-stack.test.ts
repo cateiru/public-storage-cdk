@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 import * as cdk from 'aws-cdk-lib/core';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { PublicStorageCdkStack } from '../lib/public-storage-cdk-stack';
 
 function synthTemplate() {
@@ -33,13 +33,43 @@ test('S3 バケットに auto-expire タグ付きオブジェクトを180日で�
 
   template.hasResourceProperties('AWS::S3::Bucket', {
     LifecycleConfiguration: {
-      Rules: [
+      Rules: Match.arrayWith([
         {
+          Id: 'ExpireTaggedObjects',
           Status: 'Enabled',
           ExpirationInDays: 180,
           TagFilters: [{ Key: 'auto-expire', Value: 'true' }],
         },
-      ],
+      ]),
+    },
+  });
+});
+
+test('S3 バケットにレポート用プレフィックス配下を180日で削除するライフサイクルルールがある', () => {
+  const template = synthTemplate();
+
+  const prefixes = [
+    'canshi/vrt/',
+    'canshi/vrt-admin/',
+    'canshi/vrt-shared/',
+    'canshi/shared-storybook/',
+    'yomikiri-manga-database/vrt/',
+    'cateiru.com/vrt/',
+  ];
+
+  template.hasResourceProperties('AWS::S3::Bucket', {
+    LifecycleConfiguration: {
+      Rules: Match.arrayWith(
+        prefixes.map((prefix) =>
+          Match.objectLike({
+            Status: 'Enabled',
+            ExpirationInDays: 180,
+            Prefix: prefix,
+            // タグ条件と AND にならず、プレフィックス配下のすべてのオブジェクトが対象になること
+            TagFilters: Match.absent(),
+          }),
+        ),
+      ),
     },
   });
 });
