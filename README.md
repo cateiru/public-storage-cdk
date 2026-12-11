@@ -11,6 +11,7 @@ AWS CDK (TypeScript) で管理する、パブリック公開用のファイル�
   - 他リポジトリのCIがコミットごとにVRTレポート・Storybookを置く次のプレフィックス配下のオブジェクトは、タグに関係なく作成から180日後に自動削除されます（`lib/public-storage-cdk-stack.ts` の `AUTO_EXPIRE_PREFIXES`）。
     - `canshi/vrt/`
     - `canshi/vrt-admin/`
+    - `canshi/vrt-lp/`
     - `canshi/vrt-shared/`
     - `canshi/shared-storybook/`
     - `yomikiri-manga-database/vrt/`

@@ -51,6 +51,7 @@ test('S3 バケットにレポート用プレフィックス配下を180日で�
   const prefixes = [
     'canshi/vrt/',
     'canshi/vrt-admin/',
+    'canshi/vrt-lp/',
     'canshi/vrt-shared/',
     'canshi/shared-storybook/',
     'yomikiri-manga-database/vrt/',
