@@ -28,6 +28,7 @@ const AUTO_EXPIRE_AFTER_DAYS = 180;
 const AUTO_EXPIRE_PREFIXES = [
   'canshi/vrt/',
   'canshi/vrt-admin/',
+  'canshi/vrt-lp/',
   'canshi/vrt-shared/',
   'canshi/shared-storybook/',
   'yomikiri-manga-database/vrt/',
